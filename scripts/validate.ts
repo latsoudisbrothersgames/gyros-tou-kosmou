@@ -1,4 +1,5 @@
 import { ALL_COUNTRIES, getCountryByIsoNumeric } from '../src/data/countries';
+import { GREETING_ENTRIES } from '../src/data/greetings';
 import { FLAG_STORIES } from '../src/data/flagStories/index';
 import topo from 'world-atlas/countries-50m.json';
 
@@ -119,6 +120,25 @@ for (const c of ALL_COUNTRIES) {
   if (/[a-zA-Z]{4,}/.test(story)) warn.push(`flag story has Latin text ${c.iso2}`);
 }
 for (const k of Object.keys(FLAG_STORIES)) if (!iso2s.has(k)) errs.push(`flag story for unknown iso2 ${k}`);
+
+const greetingIds = new Set<string>();
+const shortText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0 && Array.from(value).length <= 40;
+for (const [id, { languages, hello }] of GREETING_ENTRIES) {
+  if (!iso2s.has(id)) errs.push(`unknown greeting iso2 ${id}`);
+  if (greetingIds.has(id)) errs.push(`duplicate greeting iso2 ${id}`);
+  greetingIds.add(id);
+  if (!languages[0] || !hello[0] || hello[0].lang !== languages[0].code) errs.push(`greeting language mismatch ${id}`);
+  for (const { code, name_en, name_el } of languages) {
+    if (![code, name_en, name_el].every(shortText)) errs.push(`invalid greeting language text ${id}`);
+  }
+  for (const { lang, native, latin, greek } of hello) {
+    if (![lang, native, latin, greek].every(shortText)) errs.push(`invalid greeting text ${id}`);
+    if (!/^(?=.*\p{Script=Greek})[\p{Script=Greek}\p{Punctuation} ]+$/u.test(greek.normalize('NFC'))) errs.push(`invalid Greek pronunciation ${id}`);
+    if (!/^(?=\p{Script=Latin}+$)\p{L}+$/u.test(latin.normalize('NFC'))) errs.push(`invalid Latin transliteration ${id}`);
+  }
+}
+console.log(`Greetings: ${greetingIds.size} bundled`);
 
 if (errs.length) { console.log('\nERRORS:'); errs.forEach(e=>console.log(' -',e)); process.exit(1); }
 if (warn.length) { console.log('\nWarnings:'); warn.forEach(e=>console.log(' -',e)); }

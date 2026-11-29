@@ -1,0 +1,75 @@
+.spoken__clue {
+  margin: var(--space-3) auto;
+  padding: var(--space-2) var(--space-4);
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-pill);
+  background: var(--ocean-100);
+  color: var(--ocean-900);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+}
+
+.spoken__speaker {
+  display: grid;
+  justify-items: center;
+  margin: var(--space-3) auto;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.spoken__bubble {
+  position: relative;
+  border: 2px solid var(--ocean-100);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
+  max-width: 100%;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.spoken__bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border: inherit;
+  border-width: 0 2px 2px 0;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.spoken__native {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+}
+
+.spoken__language {
+  color: var(--ocean-700);
+  font-weight: 800;
+}
+
+.spoken__reveal {
+  margin-bottom: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.spoken__country {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.spoken__choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.spoken__choices .new-mode__choice {
+  flex-wrap: wrap;
+}

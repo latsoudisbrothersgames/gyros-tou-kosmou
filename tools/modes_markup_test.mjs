@@ -79,6 +79,43 @@ try {
       assert.ok(!markup.includes('neighborhood__piece'), 'Κανένα κομμάτι πριν από την απάντηση');
     }
   }
+  const { DailyGamePage } = await server.ssrLoadModule('/src/pages/DailyGamePage.tsx');
+  const { addDays, buildDailyChallenge } = await server.ssrLoadModule('/src/game/daily.ts');
+  const dailyTypes = new Set();
+  for (let i = 0; i < 60 && dailyTypes.size < 4; i++) {
+    const date = addDays('2026-11-29', i);
+    const type = buildDailyChallenge(date)[0].type;
+    if (dailyTypes.has(type)) continue;
+    dailyTypes.add(type);
+    const markup = renderToStaticMarkup(React.createElement(SettingsProvider, null,
+      React.createElement(MemoryRouter, { initialEntries: [`/play/daily?date=${date}`] }, React.createElement(DailyGamePage))));
+    assert.ok(markup.includes('data-mode="daily"'));
+    assert.ok(markup.includes('Εξάσκηση'));
+    assert.ok(!/data-(?:answer|iso2|choice-id|accessory)=/.test(markup));
+    for (const img of markup.match(/<img\b[^>]+>/g) ?? []) assert.match(img, /\balt=""/);
+  }
+  assert.equal(dailyTypes.size, 4);
+  console.log('PASS daily markup: 4 question types with no answer metadata or flag alt');
+  const { MemoryGamePage } = await server.ssrLoadModule('/src/pages/MemoryGamePage.tsx');
+  for (const variant of ['name', 'flag']) {
+    const markup = renderToStaticMarkup(React.createElement(SettingsProvider, null,
+      React.createElement(MemoryRouter, { initialEntries: [`/play/memory?focus=jp&variant=${variant}`] }, React.createElement(MemoryGamePage))));
+    assert.ok(markup.includes('data-phase="look"'));
+    assert.ok(!/data-(?:answer|iso2|choice-id|accessory)=|Ιαπωνία|Japan/.test(markup));
+    assert.ok(!/class="choice /.test(markup));
+    const images = markup.match(/<img\b[^>]+>/g) ?? [];
+    assert.equal(images.length, 1);
+    for (const img of images) assert.match(img, /\balt=""/);
+  }
+  console.log('PASS memory markup: both look variants show one unlabeled flag and no answer or choices');
+  const { SpokenGamePage } = await server.ssrLoadModule('/src/pages/SpokenGamePage.tsx');
+  const spoken = renderToStaticMarkup(React.createElement(SettingsProvider, null,
+    React.createElement(MemoryRouter, { initialEntries: ['/play/spoken?focus=hu'] }, React.createElement(SpokenGamePage))));
+  assert.ok(spoken.includes('data-mode="spoken"'));
+  assert.ok(spoken.includes('data-answered="false"'));
+  assert.ok(!/data-(?:answer|iso2|accessory)=|Γεια! Είμαι|<(?:img|image)\b/.test(spoken));
+  assert.equal((spoken.match(/class="new-mode__choice /g) ?? []).length, 4);
+  console.log('PASS spoken markup: four choices with no flags, identities or answer metadata');
   const { qualifiesForNeighborhood } = await server.ssrLoadModule('/src/game/neighborhoodPuzzles.ts');
   const { eligibleNeighborsHosts } = await server.ssrLoadModule('/src/game/neighborsPuzzles.ts');
   const unqualifiedHost = eligibleNeighborsHosts('easy').find(c => !qualifiesForNeighborhood(c.iso2, 'easy', topology));

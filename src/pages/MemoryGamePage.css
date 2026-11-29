@@ -1,0 +1,103 @@
+.memory__round {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.memory__prompt {
+  --memory-timer-height: 1.75rem;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 0;
+  margin-bottom: var(--space-3);
+}
+
+.memory__prompt:has(.memory__timer) {
+  grid-template-rows: auto auto var(--memory-timer-height) auto;
+}
+
+.memory__prompt:not(:has(.memory__timer)) > .btn {
+  margin-top: calc(var(--memory-timer-height) + var(--space-2));
+}
+
+.memory__picture {
+  width: min(100%, 240px);
+  aspect-ratio: 4 / 3;
+}
+
+.memory__picture > :is(.memory__flag, .memory__mystery) {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: var(--radius-md);
+}
+
+.memory__mystery {
+  background: var(--ocean-100);
+  color: var(--ocean-700);
+  font-size: 3rem;
+  font-weight: 800;
+}
+
+.memory__timer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+  color: var(--ocean-700);
+}
+
+.memory__track {
+  width: min(120px, 35vw);
+  height: 8px;
+  background: var(--ocean-100);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.memory__bar {
+  height: 100%;
+  background: var(--ocean-500);
+  transform-origin: left;
+}
+
+.memory__bar--running {
+  animation: memory-countdown var(--memory-view-time) linear both;
+}
+
+@keyframes memory-countdown {
+  to { transform: scaleX(0); }
+}
+
+.memory .question-card__choices {
+  --memory-choice-height: 64px;
+  min-height: calc(2 * var(--memory-choice-height) + var(--space-3));
+}
+
+.memory .question-card__choices--flags {
+  --memory-choice-height: 94px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.memory .choice--flag {
+  min-height: var(--memory-choice-height);
+}
+
+.memory .choice__flag-img {
+  width: min(100%, 86px);
+}
+
+@media (max-width: 640px) {
+  .memory[data-variant="name"] .question-card__choices {
+    min-height: calc(4 * var(--memory-choice-height) + 3 * var(--space-3));
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .memory__picture { width: min(100%, 150px); }
+  .memory .question-card { padding-top: var(--space-2); }
+}

@@ -22,6 +22,9 @@ export function parseGameConfig(
   params: URLSearchParams,
 ): GameConfig | null {
   if (
+    mode !== 'daily' &&
+    mode !== 'memory' &&
+    mode !== 'spoken' &&
     mode !== 'country' &&
     mode !== 'capital' &&
     mode !== 'flags' &&
@@ -48,6 +51,7 @@ export function parseGameConfig(
     difficulty,
     length,
     flagVariant,
+    ...(mode === 'memory' ? { memoryVariant: variantRaw === 'flag' ? 'flag' : 'name' } : {}),
     focusCountryId: focus,
   };
 }
@@ -63,15 +67,13 @@ export function QuizGamePage() {
     [mode, searchParams],
   );
 
+  const ownPage = config?.mode === 'spoken' || config?.mode === 'memory' || config?.mode === 'daily'
+    || config?.mode === 'map' || config?.mode === 'scratch';
   useEffect(() => {
-    // Ο χάρτης και το «Ξύσε τη Σημαία» έχουν δικές τους σελίδες
-    if (!config || config.mode === 'map' || config.mode === 'scratch') {
-      navigate('/games', { replace: true });
-    }
-  }, [config, navigate]);
+    if (!config || ownPage) navigate('/games', { replace: true });
+  }, [config, ownPage, navigate]);
 
-  if (!config || config.mode === 'map' || config.mode === 'scratch') return null;
-  return <QuizSession config={config} />;
+  return config && !ownPage ? <QuizSession config={config} /> : null;
 }
 
 function QuizSession({ config }: { config: GameConfig }) {

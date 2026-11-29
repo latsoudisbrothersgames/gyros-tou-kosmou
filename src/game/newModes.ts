@@ -1,6 +1,7 @@
 import type { Country } from '../types/country';
 import { CONTINENT_LABELS, formatPopulationGreek } from '../types/country';
 import type { DifficultyId, GameConfig } from '../types/game';
+import { SpokenStream, type SpokenClue } from './spoken';
 import { generateCountryDistractors, getCountriesByDifficulty, shuffle } from './questionGenerator';
 
 /** Η διάρκεια αφορά μία ολόκληρη διέλευση, με όριο διπλάσιας ταχύτητας. */
@@ -25,6 +26,7 @@ export interface ModeRound {
   country: Country;
   choices: Country[];
   metric?: ComparisonMetric;
+  clue?: SpokenClue;
 }
 
 /** Αγνοούμε τόνους και πτώσεις στις συνηθισμένες καταλήξεις των ονομάτων. */
@@ -54,12 +56,15 @@ export class NewModeStream {
   private config: GameConfig;
   private pool: Country[];
   private focus?: Country;
+  private spoken?: SpokenStream;
   constructor(config: GameConfig) {
     this.config = config;
+    if (config.mode === 'spoken') this.spoken = new SpokenStream(config);
     this.pool = getCountriesByDifficulty(config.difficulty);
     this.focus = this.pool.find(country => country.iso2 === config.focusCountryId);
   }
   next(): ModeRound {
+    if (this.spoken) return this.spoken.next();
     if (this.config.mode === 'bigger') {
       const metric: ComparisonMetric = this.index++ % 2 === 0 ? 'population' : 'areaKm2';
       const candidates = shuffle(this.pool);

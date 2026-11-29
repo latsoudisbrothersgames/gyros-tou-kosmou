@@ -26,7 +26,9 @@ export interface GameSession {
   useHint: () => void;
   /** iso2 φιγούρας που μόλις ξεκλειδώθηκε με τη σωστή απάντηση, αλλιώς null */
   lastCollected: string | null;
-  answer: (answerId: string) => boolean;
+  answer: (answerId: string, penalize?: boolean) => boolean;
+  restartAnswerTimer: () => void;
+  finish: () => void;
   nextQuestion: () => void;
   restart: () => void;
 }
@@ -47,15 +49,32 @@ function initialState(config: GameConfig): SessionState {
  * Κοινή μηχανή συνεδρίας για όλες τις λειτουργίες παιχνιδιού
  * (κουίζ πολλαπλής επιλογής και χάρτης).
  */
-export function useGameSession(config: GameConfig, restrictToIso2?: Set<string>): GameSession {
+interface GameSessionOptions {
+  fixedQuestions?: readonly Question[];
+  makeStream?: () => { next: () => Question };
+  resume?: Pick<SessionState, 'questionIndex' | 'score' | 'streak' | 'bestStreak' | 'answers'>;
+  onAnswer?: (state: SessionState) => void;
+  collect?: boolean;
+}
+
+export function useGameSession(config: GameConfig, restrictToIso2?: Set<string>, {
+  fixedQuestions, makeStream, resume, onAnswer, collect = true,
+}: GameSessionOptions = {}): GameSession {
   const reactions = useReactions();
-  const streamRef = useRef<QuestionStream | null>(null);
-  if (streamRef.current === null) {
-    streamRef.current = new QuestionStream(config, restrictToIso2);
+  const streamRef = useRef<{ next: () => Question } | null>(null);
+  if (streamRef.current === null && !fixedQuestions) {
+    streamRef.current = makeStream?.() ?? new QuestionStream(config, restrictToIso2);
   }
 
-  const [state, setState] = useState<SessionState>(() => initialState(config));
-  const [question, setQuestion] = useState<Question>(() => streamRef.current!.next());
+  const [state, setState] = useState<SessionState>(() => resume ? {
+    ...initialState(config),
+    questionIndex: resume.questionIndex,
+    score: resume.score,
+    streak: resume.streak,
+    bestStreak: resume.bestStreak,
+    answers: resume.answers,
+  } : initialState(config));
+  const [question, setQuestion] = useState<Question>(() => fixedQuestions?.[state.questionIndex] ?? streamRef.current!.next());
   const [selectedAnswerId, setSelectedAnswerId] = useState<string | null>(null);
   const [lastBreakdown, setLastBreakdown] = useState<ScoreBreakdown | null>(null);
   const [hintUsed, setHintUsed] = useState(false);
@@ -63,44 +82,52 @@ export function useGameSession(config: GameConfig, restrictToIso2?: Set<string>)
   const [lastCollected, setLastCollected] = useState<string | null>(null);
   const questionStartRef = useRef<number>(performance.now());
 
+  const restartAnswerTimer = useCallback(() => {
+    questionStartRef.current = performance.now();
+  }, []);
+
+  const finish = useCallback(() => {
+    setState(prev => ({ ...prev, finished: true }));
+  }, []);
+
   const totalQuestions = useMemo(
-    () => (config.length === 'endless' ? null : config.length),
-    [config.length],
+    () => fixedQuestions?.length ?? (config.length === 'endless' ? null : config.length),
+    [fixedQuestions, config.length],
   );
 
   const answer = useCallback(
-    (answerId: string): boolean => {
+    (answerId: string, penalize = false): boolean => {
       if (selectedAnswerId !== null) return false;
       const timeMs = performance.now() - questionStartRef.current;
       const correct = answerId === question.correctAnswerId;
       let breakdown = correct
         ? scoreCorrectAnswer(state.streak, timeMs)
         : scoreWrongAnswer();
-      if (correct && hintUsed) breakdown = applyHintPenalty(breakdown);
-      const discovered = correct && addToCollection(question.countryId);
+      if (correct && (hintUsed || penalize)) breakdown = applyHintPenalty(breakdown);
+      const discovered = correct && collect && addToCollection(question.countryId);
       setSelectedAnswerId(answerId);
       setLastBreakdown(breakdown);
       setLastCollected(discovered ? question.countryId : null);
-      setState((prev) => {
-        const streak = correct ? prev.streak + 1 : 0;
+      const record = {
+        questionId: question.id,
+        countryId: question.countryId,
+        correct,
+        pointsAwarded: breakdown.total,
+        timeMs,
+        discovered,
+      };
+      const appendAnswer = (previous: SessionState): SessionState => {
+        const streak = correct ? previous.streak + 1 : 0;
         return {
-          ...prev,
-          score: prev.score + breakdown.total,
+          ...previous,
+          score: previous.score + breakdown.total,
           streak,
-          bestStreak: Math.max(prev.bestStreak, streak),
-          answers: [
-            ...prev.answers,
-            {
-              questionId: question.id,
-              countryId: question.countryId,
-              correct,
-              pointsAwarded: breakdown.total,
-              timeMs,
-              discovered,
-            },
-          ],
+          bestStreak: Math.max(previous.bestStreak, streak),
+          answers: [...previous.answers, record],
         };
-      });
+      };
+      setState(appendAnswer);
+      onAnswer?.(appendAnswer(state));
       const chosenChoice = question.choices.find((choice) => choice.id === answerId);
       const chosenIso2 = chosenChoice ? countryForChoice(question, chosenChoice)?.iso2 ?? answerId : answerId;
       vibrate(correct ? 35 : [25, 60, 25]);
@@ -109,7 +136,7 @@ export function useGameSession(config: GameConfig, restrictToIso2?: Set<string>)
         : { type: 'answer:wrong', chosen: chosenIso2, correct: question.countryId });
       return correct;
     },
-    [question, selectedAnswerId, state.streak, hintUsed, reactions],
+    [question, selectedAnswerId, state, hintUsed, reactions, collect, onAnswer],
   );
 
   const useHintCb = useCallback(() => {
@@ -136,7 +163,7 @@ export function useGameSession(config: GameConfig, restrictToIso2?: Set<string>)
     const nextIndex = state.questionIndex + 1;
     const willFinish = totalQuestions !== null && nextIndex >= totalQuestions;
     if (!willFinish) {
-      setQuestion(streamRef.current!.next());
+      setQuestion(fixedQuestions?.[nextIndex] ?? streamRef.current!.next());
       setSelectedAnswerId(null);
       setLastBreakdown(null);
       setHintUsed(false);
@@ -144,19 +171,19 @@ export function useGameSession(config: GameConfig, restrictToIso2?: Set<string>)
       setLastCollected(null);
       questionStartRef.current = performance.now();
     }
-  }, [selectedAnswerId, state.questionIndex, totalQuestions]);
+  }, [selectedAnswerId, state.questionIndex, totalQuestions, fixedQuestions]);
 
   const restart = useCallback(() => {
-    streamRef.current = new QuestionStream(config, restrictToIso2);
+    if (!fixedQuestions) streamRef.current = makeStream?.() ?? new QuestionStream(config, restrictToIso2);
     setState(initialState(config));
-    setQuestion(streamRef.current.next());
+    setQuestion(fixedQuestions?.[0] ?? streamRef.current!.next());
     setSelectedAnswerId(null);
     setLastBreakdown(null);
     setHintUsed(false);
     setEliminatedIds([]);
     setLastCollected(null);
     questionStartRef.current = performance.now();
-  }, [config, restrictToIso2]);
+  }, [config, restrictToIso2, fixedQuestions, makeStream]);
 
   return {
     state,
@@ -169,6 +196,8 @@ export function useGameSession(config: GameConfig, restrictToIso2?: Set<string>)
     useHint: useHintCb,
     lastCollected,
     answer,
+    restartAnswerTimer,
+    finish,
     nextQuestion,
     restart,
   };

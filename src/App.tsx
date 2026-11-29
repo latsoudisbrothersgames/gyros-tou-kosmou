@@ -5,6 +5,9 @@ import { SettingsProvider } from './context/SettingsContext';
 import { Navigation } from './components/Navigation/Navigation';
 import { HomePage } from './pages/HomePage';
 import { GamesPage } from './pages/GamesPage';
+import { SpokenGamePage } from './pages/SpokenGamePage';
+import { MemoryGamePage } from './pages/MemoryGamePage';
+import { DailyGamePage } from './pages/DailyGamePage';
 import { QuizGamePage } from './pages/QuizGamePage';
 import { BiggerGamePage } from './pages/BiggerGamePage';
 import { ParadeGamePage } from './pages/ParadeGamePage';
@@ -65,6 +68,9 @@ export default function App() {
                   <Route path="/play/neighbors" element={<NeighborsGamePage />} />
                   <Route path="/play/whoami" element={<WhoAmIGamePage />} />
                   <Route path="/play/scratch" element={<ScratchGamePage />} />
+                  <Route path="/play/daily" element={<DailyGamePage />} />
+                  <Route path="/play/memory" element={<MemoryGamePage />} />
+                  <Route path="/play/spoken" element={<SpokenGamePage />} />
                   <Route path="/play/:mode" element={<QuizGamePage />} />
                   <Route path="/map" element={<WorldMapPage />} />
                   <Route path="/encyclopedia" element={<EncyclopediaPage />} />

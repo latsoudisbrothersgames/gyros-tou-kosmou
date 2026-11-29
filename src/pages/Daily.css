@@ -1,0 +1,105 @@
+.daily, .daily__panel, .daily__form, .daily__share {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.daily__panel {
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.daily__panel h1 {
+  font-size: var(--fs-lg);
+}
+
+.daily__date, .daily__status, .daily__streak, .daily__form label {
+  font-weight: 800;
+}
+
+.daily__form input, .daily__share textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 2px solid var(--ocean-100);
+  border-radius: var(--radius-md);
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  color: var(--text-900);
+  font: inherit;
+  font-size: max(16px, 1rem);
+}
+
+.daily__week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.daily__week li {
+  padding: 0.4rem 0;
+  border: 1px solid var(--ocean-100);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.daily__week [data-played="true"] {
+  background: #e2f6e6;
+  color: var(--success-text);
+}
+
+.daily__week [aria-current="date"] {
+  border-color: var(--ocean-500);
+}
+
+.daily__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.daily__board table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: center;
+}
+
+.daily__board :is(th, td) {
+  border-bottom: 1px solid var(--ocean-100);
+  padding: 0.4rem 0.15rem;
+  overflow-wrap: anywhere;
+}
+
+.daily__board th:first-child {
+  width: 48%;
+  text-align: start;
+}
+
+.daily__badge {
+  justify-self: center;
+  padding: 0.2rem 0.65rem;
+  background: #fff4d6;
+  border: 1px solid var(--sun-500);
+  border-radius: var(--radius-pill);
+  font-weight: 800;
+  font-size: var(--fs-sm);
+}
+
+[data-mode="daily"] .question-card__choices--flags {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+[data-mode="daily"] .choice--flag {
+  min-width: 0;
+}
+
+[data-mode="daily"] .choice__flag-img {
+  max-width: 100%;
+}

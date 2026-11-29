@@ -4,9 +4,35 @@ import { CountryBall } from '../components/CountryBall/CountryBall';
 import { Flag } from '../components/Flag/Flag';
 import { Button } from '../components/Button/Button';
 import { usePwaStatus } from '../pwa/status';
+import { useSettings } from '../context/SettingsContext';
+import { formatDailyDateGreek } from '../game/daily';
+import { useLocalDateKey } from '../hooks/useLocalDateKey';
+import { GAME_MODE_LABELS } from '../types/game';
+import { dailyRunStatus, loadDailyHistory } from '../utils/dailyStorage';
 import './HomePage.css';
 
 const MODE_CARDS = [
+  {
+    to: '/games/daily',
+    icon: '📅',
+    title: GAME_MODE_LABELS.daily,
+    text: 'Δέκα ερωτήσεις κάθε μέρα',
+    accent: 'sun',
+  },
+  {
+    to: '/games/memory',
+    icon: '🧠',
+    title: GAME_MODE_LABELS.memory,
+    text: 'Κοίτα και θυμήσου τη σημαία',
+    accent: 'grape',
+  },
+  {
+    to: '/games/spoken',
+    icon: '🗣️',
+    title: GAME_MODE_LABELS.spoken,
+    text: 'Μάντεψε χώρα από γλώσσα ή νόμισμα',
+    accent: 'ocean',
+  },
   {
     to: '/games/country',
     icon: '🚩',
@@ -77,6 +103,9 @@ const HERO_FLAGS = ['fr', 'it', 'us', 'au', 'in', 'za', 'mx', 'se'] as const;
 
 export function HomePage() {
   const navigate = useNavigate();
+  const { settings } = useSettings();
+  const today = useLocalDateKey();
+  const daily = dailyRunStatus(loadDailyHistory(), settings.lastPlayerName, today);
   const { offlineReady } = usePwaStatus();
 
   return (
@@ -118,10 +147,14 @@ export function HomePage() {
       <section aria-label="Λειτουργίες παιχνιδιού">
         <div className="home__grid">
           {MODE_CARDS.map((card) => (
-            <Link key={card.to + card.title} to={card.to} className={`home-card home-card--${card.accent}`}>
+            <Link key={card.to + card.title} to={card.to} className={`home-card home-card--${card.accent}${card.to === '/games/daily' ? ' home-card--wide home-card--daily' : ''}`}>
               <span className="home-card__icon" aria-hidden="true">{card.icon}</span>
               <span className="home-card__title">{card.title}</span>
-              <span className="home-card__text">{card.text}</span>
+              <span className="home-card__text">
+                {card.to === '/games/daily'
+                  ? `${formatDailyDateGreek(today)} · ${daily.practice ? '✓' : daily.progress ? 'Συνέχισε' : 'Νέα!'}`
+                  : card.text}
+              </span>
             </Link>
           ))}
           <Link to="/scoreboard" className="home-card home-card--ocean home-card--wide">
