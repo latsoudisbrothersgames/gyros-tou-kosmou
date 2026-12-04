@@ -5,8 +5,8 @@ import type { GameConfig } from '../types/game';
 import { getCountriesByDifficulty, shuffle } from './questionGenerator';
 import type { Rng } from './rng';
 
-interface LabelClue {
-  kind: 'language' | 'currency';
+interface LanguageClue {
+  kind: 'language';
   label: string;
 }
 
@@ -16,7 +16,7 @@ interface HelloClue {
   greeting: CountryGreeting;
 }
 
-export type SpokenClue = LabelClue | HelloClue;
+export type SpokenClue = LanguageClue | HelloClue;
 
 interface SpokenRound {
   id: string;
@@ -25,84 +25,95 @@ interface SpokenRound {
   clue: SpokenClue;
 }
 
-const normalized = (text: string) => normalizeGreek(text.trim());
+const LANGUAGE_SYNONYMS: Readonly<Record<string, string>> = { νταρι: 'περσικα' };
+
+function baseLanguage(label: string): string {
+  const base = normalizeGreek(label).replace(/\([^)]*\)/g, '').trim();
+  return LANGUAGE_SYNONYMS[base] ?? base;
+}
+
+export function normalizeGreetingText(text: string): string {
+  return text.toLowerCase().normalize('NFD').replace(/[\p{M}\p{P}\p{White_Space}]/gu, '');
+}
 
 function languageLabels(country: Country, greetings: GreetingMap): string[] {
   return [...(country.languagesGreek ?? []), ...(greetings[country.iso2]?.languages.map(language => language.name_el) ?? [])]
     .filter(label => label.trim());
 }
 
-function indexLabel(index: Map<string, Set<string>>, label: string, iso2: string) {
-  const key = normalized(label);
+function addToIndex(index: Map<string, Set<string>>, key: string, value: string) {
   if (!key) return;
   const matches = index.get(key) ?? new Set<string>();
-  matches.add(iso2);
+  matches.add(value);
   index.set(key, matches);
 }
 
 export class SpokenClues {
   private readonly languages = new Map<string, Set<string>>();
-  private readonly currencies = new Map<string, Set<string>>();
+  private readonly codesByName = new Map<string, Set<string>>();
+  private readonly greetingTexts = new Map<string, Set<string>>();
   private readonly greetings: GreetingMap;
 
   constructor(greetings: GreetingMap = GREETINGS) {
     this.greetings = greetings;
-    const namesByCode = new Map<string, Set<string>>();
     for (const entry of Object.values(greetings)) {
       for (const language of entry?.languages ?? []) {
-        const names = namesByCode.get(language.code) ?? new Set<string>();
-        names.add(normalized(language.name_el));
-        names.add(normalized(language.name_en));
-        namesByCode.set(language.code, names);
+        addToIndex(this.codesByName, baseLanguage(language.name_el), language.code);
+        addToIndex(this.codesByName, baseLanguage(language.name_en), language.code);
       }
     }
-    const aliases = new Map<string, Set<string>>();
-    for (const names of namesByCode.values()) {
-      for (const label of names) {
-        aliases.set(label, new Set([...(aliases.get(label) ?? []), ...names]));
-      }
-    }
-
     for (const country of ALL_COUNTRIES) {
       for (const label of languageLabels(country, greetings)) {
-        for (const alias of aliases.get(normalized(label)) ?? [label]) {
-          indexLabel(this.languages, alias, country.iso2);
-        }
+        for (const key of this.languageKeys(label)) addToIndex(this.languages, key, country.iso2);
       }
-      if (country.currencyGreek) indexLabel(this.currencies, country.currencyGreek, country.iso2);
+      for (const { native, latin } of greetings[country.iso2]?.hello ?? []) {
+        addToIndex(this.greetingTexts, normalizeGreetingText(native), country.iso2);
+        addToIndex(this.greetingTexts, normalizeGreetingText(latin), country.iso2);
+      }
     }
   }
 
-  private sharedBy(clue: SpokenClue) {
-    return (clue.kind === 'currency' ? this.currencies : this.languages).get(normalized(clue.label));
+  private languageKeys(label: string): string[] {
+    const base = baseLanguage(label);
+    const codes = this.codesByName.get(base) ?? [];
+    return [base, ...Array.from(codes, code => `code:${code}`)];
   }
 
-  matches(clue: SpokenClue, country: Country): boolean {
-    return this.sharedBy(clue)?.has(country.iso2) ?? false;
+  private sharedBy(clue: SpokenClue): Set<string> {
+    const keys = this.languageKeys(clue.label);
+    if (clue.kind === 'hello') keys.push(`code:${clue.greeting.hello[0].lang}`);
+    const shared = new Set(keys.flatMap(key => [...(this.languages.get(key) ?? [])]));
+    if (clue.kind === 'hello') {
+      const { native, latin } = clue.greeting.hello[0];
+      for (const text of [native, latin]) {
+        for (const country of this.greetingTexts.get(normalizeGreetingText(text)) ?? []) shared.add(country);
+      }
+    }
+    return shared;
   }
 
   specificity(clue: SpokenClue): number {
-    return this.sharedBy(clue)?.size ?? 0;
+    return this.sharedBy(clue).size;
   }
 
   buildRound(country: Country, difficultyPool: Country[], rng: Rng): Omit<SpokenRound, 'id'> | undefined {
     const language = languageLabels(country, this.greetings).map(label => ({ kind: 'language' as const, label }))
       .sort((a, b) => this.specificity(a) - this.specificity(b))[0];
-    const currency = country.currencyGreek ? { kind: 'currency' as const, label: country.currencyGreek } : undefined;
-    const regular = [language, currency].filter((clue): clue is LabelClue => Boolean(clue))
-      .sort((a, b) => this.specificity(a) - this.specificity(b));
     const greeting = this.greetings[country.iso2];
     const hello: HelloClue | undefined = greeting
       ? { kind: 'hello', label: greeting.languages[0].name_el, greeting } : undefined;
-    const clues = hello && rng() < 0.5 ? [hello, ...regular] : hello ? [...regular, hello] : regular;
+    const clues = [language, hello];
+    if (hello && rng() < 0.5) clues.reverse();
 
     for (const clue of clues) {
-      if (!this.matches(clue, country)) continue;
+      if (!clue) continue;
+      const shared = this.sharedBy(clue);
+      if (!shared.has(country.iso2)) continue;
       const distractors = new Map<string, Country>();
       for (const pool of [ALL_COUNTRIES.filter(other => other.continent === country.continent), difficultyPool, ALL_COUNTRIES]) {
         if (distractors.size === 3) break;
         for (const other of shuffle(pool, rng)) {
-          if (other.iso2 !== country.iso2 && !this.matches(clue, other)) distractors.set(other.iso2, other);
+          if (!shared.has(other.iso2)) distractors.set(other.iso2, other);
           if (distractors.size === 3) break;
         }
       }

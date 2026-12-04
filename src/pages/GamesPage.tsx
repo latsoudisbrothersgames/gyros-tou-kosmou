@@ -20,7 +20,7 @@ import './GamesPage.css';
 const MODES: { id: GameModeId; icon: string; text: string; accent: string }[] = [
   { id: 'daily', icon: '📅', text: 'Δέκα ερωτήσεις κάθε μέρα', accent: 'sun' },
   { id: 'memory', icon: '🧠', text: 'Κοίτα και θυμήσου τη σημαία', accent: 'grape' },
-  { id: 'spoken', icon: '🗣️', text: 'Μάντεψε χώρα από γλώσσα ή νόμισμα', accent: 'ocean' },
+  { id: 'spoken', icon: '🗣️', text: 'Βρες χώρα από γλώσσα ή χαιρετισμό', accent: 'ocean' },
   { id: 'country', icon: '🚩', text: 'Δες τη σημαία και μάντεψε τη χώρα', accent: 'coral' },
   { id: 'capital', icon: '🏛️', text: 'Βρες τη σωστή πρωτεύουσα', accent: 'sun' },
   { id: 'flags', icon: '🎌', text: 'Πρόκληση αναγνώρισης σημαιών', accent: 'leaf' },

@@ -30,7 +30,7 @@ const MODE_CARDS = [
     to: '/games/spoken',
     icon: '🗣️',
     title: GAME_MODE_LABELS.spoken,
-    text: 'Μάντεψε χώρα από γλώσσα ή νόμισμα',
+    text: 'Βρες χώρα από γλώσσα ή χαιρετισμό',
     accent: 'ocean',
   },
   {

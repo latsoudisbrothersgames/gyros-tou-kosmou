@@ -12,7 +12,6 @@ import './SpokenGamePage.css';
 
 const PROMPTS = {
   language: 'Σε ποια χώρα μιλούν αυτή τη γλώσσα;',
-  currency: 'Σε ποια χώρα ψωνίζουν με αυτό το νόμισμα;',
   hello: 'Ένα CountryBall σε χαιρετά! Από ποια χώρα είναι;',
 };
 
@@ -40,8 +39,8 @@ function SpokenSession({ config }: { config: GameConfig }) {
   return (
     <NewModeLayout session={session}>
       <h1>{PROMPTS[clue.kind]}</h1>
-      {!answered && clue.kind !== 'hello' && (
-        <p className="spoken__clue">{clue.kind === 'language' ? '🗣️' : '💰'} {clue.label}</p>
+      {!answered && clue.kind === 'language' && (
+        <p className="spoken__clue">🗣️ {clue.label}</p>
       )}
       {(answered || clue.kind === 'hello') && (
         <div className="spoken__speaker">
@@ -54,7 +53,6 @@ function SpokenSession({ config }: { config: GameConfig }) {
         <div className="spoken__reveal">
           <div className="spoken__country"><Flag iso2={country.iso2} size="md" /> <strong>{country.nameGreek}</strong></div>
           <p>Εδώ μιλούν: {country.languagesGreek?.join(', ')}</p>
-          <p>Νόμισμα: {country.currencyGreek}</p>
         </div>
       )}
       <div className="new-mode__choices spoken__choices" role="group" aria-label="Επιλογές χωρών">

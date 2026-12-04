@@ -124,6 +124,8 @@ for (const k of Object.keys(FLAG_STORIES)) if (!iso2s.has(k)) errs.push(`flag st
 const greetingIds = new Set<string>();
 const shortText = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0 && Array.from(value).length <= 40;
+const greekPronunciation = /^(?=.*\p{Script=Greek})(?:(?=\p{Script=Greek})\p{L}\p{M}*|[ '’.,!«»-])+$/u;
+const latinTransliteration = /^(?=.*\p{Script=Latin})(?:(?=\p{Script=Latin})\p{L}\p{M}*|[ '’.,!-])+$/u;
 for (const [id, { languages, hello }] of GREETING_ENTRIES) {
   if (!iso2s.has(id)) errs.push(`unknown greeting iso2 ${id}`);
   if (greetingIds.has(id)) errs.push(`duplicate greeting iso2 ${id}`);
@@ -134,8 +136,8 @@ for (const [id, { languages, hello }] of GREETING_ENTRIES) {
   }
   for (const { lang, native, latin, greek } of hello) {
     if (![lang, native, latin, greek].every(shortText)) errs.push(`invalid greeting text ${id}`);
-    if (!/^(?=.*\p{Script=Greek})[\p{Script=Greek}\p{Punctuation} ]+$/u.test(greek.normalize('NFC'))) errs.push(`invalid Greek pronunciation ${id}`);
-    if (!/^(?=\p{Script=Latin}+$)\p{L}+$/u.test(latin.normalize('NFC'))) errs.push(`invalid Latin transliteration ${id}`);
+    if (!greekPronunciation.test(greek.normalize('NFC'))) errs.push(`invalid Greek pronunciation ${id}`);
+    if (!latinTransliteration.test(latin.normalize('NFC'))) errs.push(`invalid Latin transliteration ${id}`);
   }
 }
 console.log(`Greetings: ${greetingIds.size} bundled`);

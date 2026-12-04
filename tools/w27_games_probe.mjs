@@ -3,6 +3,7 @@ import { base, withPreview } from './probe_helpers.mjs';
 
 const mobile = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'allow' };
 const fixedDaily = `${base}#/play/daily?date=2026-11-29`;
+const focusedSpoken = `${base}#/play/spoken?focus=hu`;
 const dailyChoice = page => page.locator('[data-mode="daily"] .choice');
 const next = page => page.getByRole('button', { name: /Επόμενη ερώτηση/ });
 
@@ -25,6 +26,16 @@ async function dailyPrompts(page) {
     await answerDaily(page);
   }
   return prompts;
+}
+
+async function answerSpoken(page, spoken) {
+  await spoken.locator('.new-mode__choice').first().click();
+  await spoken.locator('.spoken__reveal img.flag').waitFor({ state: 'visible' });
+  await page.waitForFunction(() => {
+    const flag = document.querySelector('.spoken__reveal img.flag');
+    return flag?.complete && flag.naturalWidth > 0;
+  });
+  assert.ok(!(await page.locator('body').textContent()).includes('💰'));
 }
 
 await withPreview(async ({ browser, page }) => {
@@ -70,15 +81,39 @@ await withPreview(async ({ browser, page }) => {
   assert.equal(await page.getByRole('button', { name: /Μία ματιά/ }).isEnabled(), false);
   assert.equal(await page.locator('.memory__round .choice:enabled').count(), 4);
   console.log('PASS memory: the prompt flag is removed during recall, with one penalized peek');
-  await page.goto(`${base}#/play/spoken?focus=hu`);
+  await page.goto(focusedSpoken);
   const spoken = page.locator('.new-mode__round[data-mode="spoken"]');
   await spoken.locator('.new-mode__choice').first().waitFor();
   assert.equal(await spoken.locator('img, image, [data-iso2], [data-answer]').count(), 0);
-  await spoken.locator('.new-mode__choice').first().click();
-  await spoken.locator('.spoken__reveal img.flag').waitFor({ state: 'visible' });
-  await page.waitForFunction(() => {
-    const flag = document.querySelector('.spoken__reveal img.flag');
-    return flag?.complete && flag.naturalWidth > 0;
-  });
+  assert.ok(!(await page.locator('body').textContent()).includes('💰'));
+  await answerSpoken(page, spoken);
   console.log('PASS spoken: reveals the country flag after one answer');
+
+  const nativeGreeting = spoken.locator('.spoken__native');
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await page.reload();
+    await spoken.locator('.new-mode__choice').first().waitFor();
+    if (await nativeGreeting.isVisible()) break;
+  }
+  assert.ok(await nativeGreeting.isVisible(), 'Expected a Hungarian greeting within 10 focused rounds');
+  assert.equal(await nativeGreeting.innerText(), 'Szia');
+  assert.equal(await nativeGreeting.getAttribute('lang'), 'hu');
+  assert.equal(await spoken.locator('img, image').count(), 0);
+  assert.equal(await page.locator('[data-iso2], [data-answer]').count(), 0);
+  assert.ok(!(await page.locator('body').textContent()).includes('💰'));
+
+  const labels = spoken.locator('.spoken__choices .new-mode__choice > span');
+  const names = await labels.allTextContents();
+  assert.equal(names.length, 4);
+  assert.ok(names.includes('Ουγγαρία'));
+  const markupOutsideLabels = await page.locator('body').evaluate(body => {
+    const copy = body.cloneNode(true);
+    for (const label of copy.querySelectorAll('.spoken__choices .new-mode__choice > span')) label.textContent = '';
+    return copy.outerHTML;
+  });
+  for (const name of [...names, 'Hungary', 'Magyarország']) {
+    assert.ok(!markupOutsideLabels.includes(name), `Country name leaked outside the choice labels: ${name}`);
+  }
+  await answerSpoken(page, spoken);
+  console.log('PASS spoken: native greeting is visible before the answer and country identity is concealed');
 });

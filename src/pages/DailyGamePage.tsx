@@ -13,12 +13,11 @@ import { buildDailyChallenge, formatDailyDateGreek, isDailyDateKey, localDateKey
 import { formatScore } from '../game/scoring';
 import { useGameSession } from '../hooks/useGameSession';
 import { useKeyboardControls } from '../hooks/useKeyboardControls';
-import { useLocalDateKey } from '../hooks/useLocalDateKey';
 import { useQuizReactions } from '../reactions/useQuizReactions';
 import { GAME_MODE_LABELS, type GameConfig, type SessionState } from '../types/game';
 import {
   dailyPlayerName, dailyRunStatus, discardDailyProgress, getDailyPlayer, loadDailyHistory, makeDailyResult,
-  recordDailyAnswer, saveDailyHistory,
+  recordDailyAnswer, saveDailyHistory, type DailyHistory,
 } from '../utils/dailyStorage';
 import { DailyBoard, DailyStreak } from './DailySetup';
 import './QuizGamePage.css';
@@ -29,32 +28,31 @@ export function DailyGamePage() {
   const { settings } = useSettings();
   const [params] = useSearchParams();
   const override = params.get('date');
-  const today = useLocalDateKey();
   const name = dailyPlayerName(settings.lastPlayerName);
-  return <DailyRun key={`${override ?? ''}|${name}`} name={name} override={override} today={today} />;
+  return <DailyRun key={`${override ?? ''}|${name}`} name={name} override={override} />;
 }
 
-function DailyRun({ name, override, today }: { name: string; override: string | null; today: string }) {
+function DailyRun({ name, override }: { name: string; override: string | null }) {
   const navigate = useNavigate();
-  const [date] = useState(() => override !== null && isDailyDateKey(override) ? override : localDateKey());
-  const [questions] = useState(() => buildDailyChallenge(date));
+  const [dateKey] = useState(() => override !== null && isDailyDateKey(override) ? override : localDateKey());
+  const [questions] = useState(() => buildDailyChallenge(dateKey));
   const [history, setHistory] = useState(loadDailyHistory);
   const historyRef = useRef(history);
-  const [{ practice, progress }] = useState(() => dailyRunStatus(history, name, date, override !== null));
+  const [{ practice, progress }] = useState(() => dailyRunStatus(history, name, dateKey, override !== null));
   const [replaying, setReplaying] = useState(false);
   const isPractice = practice || replaying;
   useEffect(() => {
     if (practice) return;
     const previous = loadDailyHistory(historyRef.current);
-    const updated = discardDailyProgress(previous, name, date);
+    const updated = discardDailyProgress(previous, name, dateKey);
     if (updated === previous) return;
     saveDailyHistory(updated);
     historyRef.current = updated;
     setHistory(updated);
-  }, [date, name, practice]);
+  }, [dateKey, name, practice]);
   const onAnswer = (state: SessionState) => {
     const previous = loadDailyHistory(historyRef.current);
-    const updated = recordDailyAnswer(previous, name, date, state, Date.now());
+    const updated = recordDailyAnswer(previous, name, dateKey, state, Date.now());
     if (updated !== previous) saveDailyHistory(updated);
     historyRef.current = updated;
     setHistory(updated);
@@ -83,18 +81,12 @@ function DailyRun({ name, override, today }: { name: string; override: string | 
     enabled: !state.finished,
   });
 
-  const title = `${GAME_MODE_LABELS.daily} · ${formatDailyDateGreek(date)}`;
+  const title = `${GAME_MODE_LABELS.daily} · ${formatDailyDateGreek(dateKey)}`;
   const badge = isPractice && <span className="daily__badge">Εξάσκηση</span>;
 
   if (state.finished) return (
     <div className="quiz" data-mode="daily" data-finished="true">
-      <section className="card daily__panel">
-        <h1>{title}</h1>
-        {badge}
-        <DailyShare state={state} date={date} />
-        <DailyStreak results={getDailyPlayer(history, name)?.results} dateKey={today} />
-        <DailyBoard history={history} dateKey={today} />
-      </section>
+      <DailyResultsPanel state={state} dateKey={dateKey} history={history} name={name} practice={isPractice} />
       <GameResults state={state} showScoreboardForm={false} onPlayAgain={() => {
         setReplaying(true);
         session.restart();
@@ -142,11 +134,31 @@ function DailyRun({ name, override, today }: { name: string; override: string | 
   );
 }
 
-function DailyShare({ state, date }: { state: SessionState; date: string }) {
+interface DailyResultsProps {
+  state: Pick<SessionState, 'score' | 'answers'>;
+  dateKey: string;
+  history: DailyHistory;
+  name: string;
+  practice: boolean;
+}
+
+export function DailyResultsPanel({ state, dateKey, history, name, practice }: DailyResultsProps) {
+  return (
+    <section className="card daily__panel">
+      <h1>{GAME_MODE_LABELS.daily} · {formatDailyDateGreek(dateKey)}</h1>
+      {practice && <span className="daily__badge">Εξάσκηση</span>}
+      <DailyShare state={state} dateKey={dateKey} practice={practice} />
+      <DailyStreak results={getDailyPlayer(history, name)?.results} dateKey={dateKey} />
+      <DailyBoard history={history} dateKey={dateKey} />
+    </section>
+  );
+}
+
+function DailyShare({ state, dateKey, practice }: Pick<DailyResultsProps, 'state' | 'dateKey' | 'practice'>) {
   const [status, setStatus] = useState<'ready' | 'copied' | 'select'>('ready');
   const shareRef = useRef<HTMLTextAreaElement>(null);
   const { correct, total, score, marks } = makeDailyResult(state, 0);
-  const dateLabel = date.split('-').reverse().join('/');
+  const dateLabel = dateKey.split('-').reverse().join('/');
   const body = `Γύρος του Κόσμου · ${GAME_MODE_LABELS.daily} ${dateLabel} · ${correct}/${total} · ${formatScore(score)} πόντοι · ${marks.map(mark => mark === 'ok' ? '🟩' : '🟥').join('')}`;
   const selectText = useCallback(() => {
     shareRef.current?.focus();
@@ -170,9 +182,13 @@ function DailyShare({ state, date }: { state: SessionState; date: string }) {
   return (
     <div className="daily__share">
       <p className="daily__status">{correct}/{total} σωστές · {formatScore(score)} πόντοι</p>
-      <Button variant="leaf" onClick={() => void copy()}>Αντιγραφή αποτελέσματος</Button>
-      {status === 'copied' && <p role="status">✓ Αντιγράφηκε!</p>}
-      {status === 'select' && <textarea ref={shareRef} readOnly rows={4} value={body} aria-label="Κείμενο αποτελέσματος" />}
+      {practice ? <p>Εξάσκηση: δεν μετράει στο σερί.</p> : (
+        <>
+          <Button variant="leaf" onClick={() => void copy()}>Αντιγραφή αποτελέσματος</Button>
+          {status === 'copied' && <p role="status">✓ Αντιγράφηκε!</p>}
+          {status === 'select' && <textarea ref={shareRef} readOnly rows={4} value={body} aria-label="Κείμενο αποτελέσματος" />}
+        </>
+      )}
     </div>
   );
 }
