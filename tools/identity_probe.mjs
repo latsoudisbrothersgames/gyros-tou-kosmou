@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { base, withPreview } from './probe_helpers.mjs';
 
 const modes = [
+  ['spoken', '.new-mode__round[data-mode="spoken"]'],
+  ['memory', '[data-mode="memory"] .memory__round'],
+  ['daily', '[data-mode="daily"] .question-card'],
   ['country', '.question-card'], ['capital', '.question-card'], ['flags', '.question-card'],
   ['map', '.mapgame__prompt'], ['landmark', '.question-card'], ['scratch', '.scratch'],
   ['whoami', '.new-mode__round'], ['parade', '.new-mode__round'], ['bigger', '.new-mode__round'],

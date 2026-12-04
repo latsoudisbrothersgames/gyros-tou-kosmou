@@ -26,6 +26,9 @@ await withPreview(async ({ context, page }) => {
   await page.reload();
   const screens = [
     ['αρχική', '/', '.home'], ['παιχνίδια', '/games', '.games__grid'],
+    ['πού μιλιέται', '/play/spoken?focus=hu', '.new-mode__round[data-mode="spoken"]'],
+    ['μνήμη', '/play/memory?focus=jp', '[data-mode="memory"] .memory__round'],
+    ['καθημερινή', '/play/daily?date=2026-11-29', '[data-mode="daily"] .question-card'],
     ['κουίζ', '/play/country', '.question-card'], ['χάρτης', '/map', '.worldmap'],
     ['εγκυκλοπαίδεια', '/encyclopedia', '.encyclopedia'], ['Ελλάδα', '/country/gr', '.atlas'],
     ['συλλογή', '/collection', '.collection'], ['αυλή', '/yard', '.yard'],
@@ -40,7 +43,24 @@ await withPreview(async ({ context, page }) => {
     try {
       await page.goto(`${base}#${route}`);
       await page.locator(selector).first().waitFor();
-      if (route !== '/yard' && !route.startsWith('/play/neighbors') && !route.startsWith('/play/post') && !route.startsWith('/play/puzzle')) await loadedFlag(page);
+      if (route !== '/yard' && !route.startsWith('/play/spoken') && !route.startsWith('/play/daily') && !route.startsWith('/play/neighbors') && !route.startsWith('/play/post') && !route.startsWith('/play/puzzle')) await loadedFlag(page);
+      if (route.startsWith('/play/spoken')) {
+        assert.equal(await page.locator('.new-mode__round[data-mode="spoken"] img').count(), 0);
+        await page.locator('.spoken__choices .new-mode__choice').first().click();
+        await page.locator('.spoken__reveal img.flag').waitFor();
+        await loadedFlag(page);
+      }
+      if (route.startsWith('/play/memory')) {
+        await page.locator('[data-phase="recall"]').waitFor();
+        assert.equal(await page.locator('.memory__picture img').count(), 0);
+        await page.locator('.memory__round .choice').first().click();
+        await page.locator('[data-phase="answered"] img.memory__flag').waitFor();
+      }
+      if (route.startsWith('/play/daily')) {
+        await page.locator('.choice').first().click();
+        await page.getByRole('button', { name: /Επόμενη ερώτηση/ }).click();
+        assert.match(await page.locator('.score-display__item').nth(1).innerText(), /2\s*\/\s*10/);
+      }
       if (route === '/play/country') {
         const before = await page.locator('.question-card').getAttribute('data-question-id');
         await page.locator('.choice').first().click();

@@ -10,6 +10,8 @@ import { tiersForDifficulty } from '../types/game';
 import { ALL_COUNTRIES } from '../data/countries';
 import { LANDMARKS_BY_ISO2, getRandomLandmarkForCountry } from '../data/landmarks';
 
+import type { Rng } from './rng';
+
 let questionCounter = 0;
 
 /**
@@ -52,10 +54,10 @@ for (const group of SIMILAR_FLAG_GROUPS) {
   }
 }
 
-export function shuffle<T>(items: T[]): T[] {
+export function shuffle<T>(items: T[], rng: Rng = Math.random): T[] {
   const arr = [...items];
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
@@ -82,11 +84,12 @@ export function generateCountryDistractors(
   count: number,
   difficulty: DifficultyId,
   pool: Country[],
+  rng: Rng = Math.random,
 ): Country[] {
   const result: Country[] = [];
   const used = new Set<string>([correct.iso2]);
   const take = (candidates: Country[]) => {
-    for (const c of shuffle(candidates)) {
+    for (const c of shuffle(candidates, rng)) {
       if (result.length >= count) break;
       if (!used.has(c.iso2)) {
         used.add(c.iso2);
@@ -110,11 +113,12 @@ export function generateCapitalDistractors(
   correct: Country,
   count: number,
   pool: Country[],
+  rng: Rng = Math.random,
 ): string[] {
   const result: string[] = [];
   const used = new Set<string>([correct.capitalGreek]);
   const take = (candidates: Country[]) => {
-    for (const c of shuffle(candidates)) {
+    for (const c of shuffle(candidates, rng)) {
       if (result.length >= count) break;
       if (!used.has(c.capitalGreek)) {
         used.add(c.capitalGreek);
@@ -138,15 +142,16 @@ export function buildQuestion(
   country: Country,
   difficulty: DifficultyId,
   pool: Country[],
+  rng: Rng = Math.random,
+  id = nextQuestionId(),
 ): Question {
-  const id = nextQuestionId();
   switch (type) {
     case 'FLAG_TO_COUNTRY': {
-      const distractors = generateCountryDistractors(country, 3, difficulty, pool);
+      const distractors = generateCountryDistractors(country, 3, difficulty, pool, rng);
       const choices: AnswerChoice[] = shuffle([
         { id: country.iso2, label: country.nameGreek },
         ...distractors.map((c) => ({ id: c.iso2, label: c.nameGreek })),
-      ]);
+      ], rng);
       return {
         id,
         type,
@@ -157,11 +162,11 @@ export function buildQuestion(
       };
     }
     case 'COUNTRY_TO_FLAG': {
-      const distractors = generateCountryDistractors(country, 3, difficulty, pool);
+      const distractors = generateCountryDistractors(country, 3, difficulty, pool, rng);
       const choices: AnswerChoice[] = shuffle([
         { id: country.iso2, label: country.nameGreek, flagIso2: country.iso2 },
         ...distractors.map((c) => ({ id: c.iso2, label: c.nameGreek, flagIso2: c.iso2 })),
-      ]);
+      ], rng);
       return {
         id,
         type,
@@ -172,11 +177,11 @@ export function buildQuestion(
       };
     }
     case 'COUNTRY_TO_CAPITAL': {
-      const distractors = generateCapitalDistractors(country, 3, pool);
+      const distractors = generateCapitalDistractors(country, 3, pool, rng);
       const choices: AnswerChoice[] = shuffle([
         { id: `cap-${country.iso2}`, label: country.capitalGreek },
         ...distractors.map((cap, i) => ({ id: `cap-x${i}`, label: cap })),
-      ]);
+      ], rng);
       return {
         id,
         type,
@@ -197,12 +202,12 @@ export function buildQuestion(
       };
     }
     case 'LANDMARK_TO_COUNTRY': {
-      const landmark = getRandomLandmarkForCountry(country.iso2);
-      const distractors = generateCountryDistractors(country, 3, difficulty, pool);
+      const landmark = getRandomLandmarkForCountry(country.iso2, rng);
+      const distractors = generateCountryDistractors(country, 3, difficulty, pool, rng);
       const choices: AnswerChoice[] = shuffle([
         { id: country.iso2, label: country.nameGreek },
         ...distractors.map((c) => ({ id: c.iso2, label: c.nameGreek })),
-      ]);
+      ], rng);
       return {
         id,
         type,
@@ -235,6 +240,9 @@ function questionTypesForMode(config: GameConfig): QuestionType[] {
       return ['FIND_ON_MAP'];
     case 'landmark':
       return ['LANDMARK_TO_COUNTRY'];
+    case 'spoken':
+    case 'memory':
+    case 'daily':
     case 'bigger':
     case 'parade':
     case 'whoami':

@@ -20,10 +20,11 @@ const MILESTONES = [10, 25, 50, 100, 197];
 interface GameResultsProps {
   state: SessionState;
   onPlayAgain: () => void;
+  showScoreboardForm?: boolean;
 }
 
 /** Οθόνη αποτελεσμάτων με καταχώριση ονόματος στον πίνακα βαθμολογίας. */
-export function GameResults({ state, onPlayAgain }: GameResultsProps) {
+export function GameResults({ state, onPlayAgain, showScoreboardForm = true }: GameResultsProps) {
   const navigate = useNavigate();
   const reactions = useReactions();
   useEffect(() => {
@@ -40,7 +41,7 @@ export function GameResults({ state, onPlayAgain }: GameResultsProps) {
   const correct = state.answers.filter((a) => a.correct).length;
   const total = state.answers.length;
   const isNewHighScore =
-    state.score > 0 &&
+    showScoreboardForm && state.score > 0 &&
     (loadScores()[0]?.score === undefined || state.score > loadScores()[0].score);
 
   // ─── Το ταξίδι της συνεδρίας ───
@@ -157,7 +158,7 @@ export function GameResults({ state, onPlayAgain }: GameResultsProps) {
         </div>
       </div>
 
-      {saved ? (
+      {showScoreboardForm && (saved ? (
         <p className="game-results__saved" role="status">
           ✓ Η βαθμολογία αποθηκεύτηκε!
         </p>
@@ -189,7 +190,7 @@ export function GameResults({ state, onPlayAgain }: GameResultsProps) {
             </Button>
           </div>
         </form>
-      )}
+      ))}
 
       <div className="game-results__actions">
         <Button variant="primary" size="lg" onClick={onPlayAgain}>

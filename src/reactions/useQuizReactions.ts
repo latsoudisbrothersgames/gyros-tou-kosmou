@@ -4,7 +4,7 @@ import { TIME_BONUS_WINDOW_MS } from '../game/scoring';
 import { countryForChoice } from './choiceCountry';
 import { useReactions } from './ReactionsProvider';
 
-export function useQuizReactions(question: Question, answered: boolean, finished: boolean) {
+export function useQuizReactions(question: Question, answered: boolean, finished: boolean, waiting = false) {
   const bus = useReactions();
   useEffect(() => {
     if (!bus || finished) return;
@@ -12,7 +12,7 @@ export function useQuizReactions(question: Question, answered: boolean, finished
   }, [bus, question, finished]);
 
   useEffect(() => {
-    if (!bus || answered || finished) return;
+    if (!bus || answered || finished || waiting) return;
     const started = performance.now();
     let sleeping = false;
     let idleTimer: ReturnType<typeof setTimeout>;
@@ -34,5 +34,5 @@ export function useQuizReactions(question: Question, answered: boolean, finished
       clearInterval(timer); clearTimeout(idleTimer);
       inputs.forEach((type) => window.removeEventListener(type, wake));
     };
-  }, [bus, question, answered, finished]);
+  }, [bus, question, answered, finished, waiting]);
 }

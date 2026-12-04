@@ -4,17 +4,23 @@ import {
   DIFFICULTY_LABELS,
   FLAG_VARIANT_LABELS,
   GAME_MODE_LABELS,
+  MEMORY_VARIANT_LABELS,
   type DifficultyId,
   type FlagVariant,
   type GameModeId,
+  type MemoryVariant,
   type SessionLength,
 } from '../types/game';
 import { useSettings } from '../context/SettingsContext';
 import { Button } from '../components/Button/Button';
 import { getWorldTopology } from '../components/WorldMap/useWorldTopology';
+import { DailySetup } from './DailySetup';
 import './GamesPage.css';
 
 const MODES: { id: GameModeId; icon: string; text: string; accent: string }[] = [
+  { id: 'daily', icon: '📅', text: 'Δέκα ερωτήσεις κάθε μέρα', accent: 'sun' },
+  { id: 'memory', icon: '🧠', text: 'Κοίτα και θυμήσου τη σημαία', accent: 'grape' },
+  { id: 'spoken', icon: '🗣️', text: 'Βρες χώρα από γλώσσα ή χαιρετισμό', accent: 'ocean' },
   { id: 'country', icon: '🚩', text: 'Δες τη σημαία και μάντεψε τη χώρα', accent: 'coral' },
   { id: 'capital', icon: '🏛️', text: 'Βρες τη σωστή πρωτεύουσα', accent: 'sun' },
   { id: 'flags', icon: '🎌', text: 'Πρόκληση αναγνώρισης σημαιών', accent: 'leaf' },
@@ -39,6 +45,9 @@ const FLAG_VARIANTS: FlagVariant[] = ['mixed', 'flag-to-country', 'country-to-fl
 
 function isGameMode(v: string | undefined): v is GameModeId {
   return (
+    v === 'daily' ||
+    v === 'memory' ||
+    v === 'spoken' ||
     v === 'country' ||
     v === 'capital' ||
     v === 'flags' ||
@@ -55,6 +64,7 @@ export function GamesPage() {
   const { settings, updateSettings } = useSettings();
   const [difficulty, setDifficulty] = useState<DifficultyId>(settings.lastDifficulty);
   const [length, setLength] = useState<SessionLength>(10);
+  const [memoryVariant, setMemoryVariant] = useState<MemoryVariant>('name');
   const [variant, setVariant] = useState<FlagVariant>('mixed');
 
   useEffect(() => {
@@ -79,6 +89,8 @@ export function GamesPage() {
     );
   }
 
+  if (mode === 'daily') return <DailySetup />;
+
   const start = () => {
     updateSettings({ lastDifficulty: difficulty });
     const params = new URLSearchParams({
@@ -86,6 +98,7 @@ export function GamesPage() {
       length: String(length),
     });
     if (mode === 'flags') params.set('variant', variant);
+    if (mode === 'memory') params.set('variant', memoryVariant);
     navigate(`/play/${mode}?${params.toString()}`);
   };
 
@@ -140,6 +153,21 @@ export function GamesPage() {
                 onClick={() => setVariant(v)}
               >
                 {FLAG_VARIANT_LABELS[v]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      {mode === 'memory' && (
+        <fieldset className="game-setup__group">
+          <legend>Τι διαλέγεις;</legend>
+          <div className="game-setup__options">
+            {(['name', 'flag'] as const).map(v => (
+              <button key={v} type="button"
+                className={`setup-chip ${memoryVariant === v ? 'setup-chip--active' : ''}`}
+                aria-pressed={memoryVariant === v} onClick={() => setMemoryVariant(v)}>
+                {MEMORY_VARIANT_LABELS[v]}
               </button>
             ))}
           </div>

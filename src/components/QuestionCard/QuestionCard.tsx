@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Question } from '../../types/game';
 import { getCountryByIsoCode } from '../../data/countries';
 import { LANDMARK_BY_ID } from '../../data/landmarks';
@@ -14,6 +15,10 @@ interface QuestionCardProps {
   onSelect: (answerId: string) => void;
   /** Επιλογές κρυμμένες από τη βοήθεια 50:50 */
   eliminatedIds?: string[];
+  protectChoiceIdentity?: boolean;
+  promptContent?: ReactNode;
+  showChoices?: boolean;
+  lockChoices?: boolean;
 }
 
 /**
@@ -25,6 +30,10 @@ export function QuestionCard({
   selectedAnswerId,
   onSelect,
   eliminatedIds = [],
+  protectChoiceIdentity = false,
+  promptContent,
+  showChoices = true,
+  lockChoices = false,
 }: QuestionCardProps) {
   const answered = selectedAnswerId !== null;
   const country = getCountryByIsoCode(question.countryId);
@@ -38,11 +47,11 @@ export function QuestionCard({
 
   return (
     <section data-question-id={question.id} className="question-card card" aria-label="Ερώτηση">
-      <div className="question-card__prompt-area">
+      {promptContent ?? <div className="question-card__prompt-area">
         {showPromptFlag && country && (
           <Flag
             iso2={country.iso2}
-            countryName={question.type === 'FLAG_TO_COUNTRY' ? undefined : country.nameGreek}
+            countryName={question.type === 'FLAG_TO_COUNTRY' || (protectChoiceIdentity && !answered) ? undefined : country.nameGreek}
             size={question.type === 'FLAG_TO_COUNTRY' ? 'xl' : 'lg'}
             className="question-card__flag"
           />
@@ -66,14 +75,15 @@ export function QuestionCard({
           </div>
         )}
         <h2 className="question-card__prompt">{question.prompt}</h2>
-      </div>
+      </div>}
 
       <div
         className={`question-card__choices ${flagChoices ? 'question-card__choices--flags' : ''}`}
-        role="group"
-        aria-label="Επιλογές απάντησης"
+        role={showChoices ? 'group' : undefined}
+        aria-hidden={showChoices ? undefined : true}
+        aria-label={showChoices ? 'Επιλογές απάντησης' : undefined}
       >
-        {question.choices.map((choice, index) => {
+        {showChoices && question.choices.map((choice, index) => {
           const choiceCountry = countryForChoice(question, choice);
           // 22.09.2026 (Apollo): οι μπάλες έχουν τη σημαία της χώρας και προδίδουν τη λύση —
           // εμφανίζονται ΜΟΝΟ αφού δοθεί απάντηση, σε όλα τα modes. Πριν, ένα ουδέτερο «μυστήριο».
@@ -89,16 +99,16 @@ export function QuestionCard({
 
           return (
             <button
-              data-choice-id={choice.id}
+              data-choice-id={protectChoiceIdentity && !answered ? undefined : choice.id}
               key={choice.id}
               type="button"
               className={`choice ${flagChoices ? 'choice--flag' : ''} ${stateClass}`}
-              disabled={answered || isEliminated}
+              disabled={answered || isEliminated || lockChoices}
               onClick={() => onSelect(choice.id)}
               aria-label={
                 flagChoices
                   ? `Επιλογή ${index + 1}: σημαία`
-                  : `Επιλογή ${index + 1}: ${choice.label}`
+                  : protectChoiceIdentity && !answered ? undefined : `Επιλογή ${index + 1}: ${choice.label}`
               }
             >
               {showBall && choiceCountry && (

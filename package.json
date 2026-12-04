@@ -22,6 +22,10 @@
     "probe:geitonia": "node tools/geitonia_probe.mjs",
     "test:discover": "node --import ./scripts/register_ts.mjs scripts/neighborhoodDiscoverTest.ts",
     "test:geitonia-pieces": "node --import ./scripts/register_ts.mjs scripts/geitoniaPiecesTest.ts",
+    "test:spoken": "node --import ./scripts/register_ts.mjs scripts/spokenTest.ts",
+    "test:memory": "node --import ./scripts/register_ts.mjs scripts/memoryTest.ts",
+    "test:daily": "node --import ./scripts/register_ts.mjs scripts/dailyTest.ts",
+    "probe:w27": "node tools/w27_games_probe.mjs",
     "sheet:landmarks": "node tools/landmarks_sheet.mjs"
   },
   "dependencies": {

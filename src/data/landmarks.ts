@@ -1,3 +1,4 @@
+import type { Rng } from '../game/rng';
 /**
  * Διάσημα μνημεία για τη λειτουργία «Μνημεία του Κόσμου».
  * Κάθε μνημείο δένεται με χώρα μέσω iso2· η εικονογράφηση είναι
@@ -48,8 +49,8 @@ for (const lm of LANDMARKS) {
 
 export const LANDMARK_BY_ID = new Map<string, Landmark>(LANDMARKS.map((l) => [l.id, l]));
 
-export function getRandomLandmarkForCountry(iso2: string): Landmark | undefined {
+export function getRandomLandmarkForCountry(iso2: string, rng: Rng = Math.random): Landmark | undefined {
   const list = LANDMARKS_BY_ISO2.get(iso2);
   if (!list || list.length === 0) return undefined;
-  return list[Math.floor(Math.random() * list.length)];
+  return list[Math.floor(rng() * list.length)];
 }

@@ -132,3 +132,8 @@
 }
 
 .home__offline { font-size: 0.85rem; color: var(--text-600); }
+
+.home-card--daily {
+  border-color: var(--sun-500);
+  background: #fff4d6;
+}

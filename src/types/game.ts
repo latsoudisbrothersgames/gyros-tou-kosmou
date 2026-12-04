@@ -9,9 +9,12 @@ export type QuestionType =
   | 'LANDMARK_TO_COUNTRY';
 
 /** Λειτουργίες παιχνιδιού όπως εμφανίζονται στο μενού */
-export type GameModeId = 'country' | 'capital' | 'flags' | 'map' | 'landmark' | 'scratch' | 'whoami' | 'parade' | 'bigger' | 'neighbors' | 'post' | 'puzzle';
+export type GameModeId = 'daily' | 'memory' | 'spoken' | 'country' | 'capital' | 'flags' | 'map' | 'landmark' | 'scratch' | 'whoami' | 'parade' | 'bigger' | 'neighbors' | 'post' | 'puzzle';
 
 export const GAME_MODE_LABELS: Record<GameModeId, string> = {
+  daily: 'Καθημερινή πρόκληση',
+  memory: 'Σημαία από μνήμης',
+  spoken: 'Πού μιλιέται;',
   country: 'Βρες τη Χώρα',
   capital: 'Βρες την Πρωτεύουσα',
   flags: 'Σημαίες',
@@ -66,12 +69,20 @@ export const FLAG_VARIANT_LABELS: Record<FlagVariant, string> = {
   'country-to-flag': 'Χώρα → Σημαία',
 };
 
+export type MemoryVariant = 'name' | 'flag';
+
+export const MEMORY_VARIANT_LABELS: Record<MemoryVariant, string> = {
+  name: 'Τη χώρα',
+  flag: 'Την ίδια σημαία',
+};
+
 export interface GameConfig {
   mode: GameModeId;
   difficulty: DifficultyId;
   length: SessionLength;
   /** Μόνο για mode = 'flags' */
   flagVariant?: FlagVariant;
+  memoryVariant?: MemoryVariant;
   /** Προαιρετικά: εξασφάλισε ότι θα εμφανιστεί συγκεκριμένη χώρα (π.χ. από σελίδα χώρας) */
   focusCountryId?: string;
 }
